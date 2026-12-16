@@ -1,0 +1,40 @@
+# Python environments, test artifacts and downloaded checkpoints
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.cache/
+cache/
+models/
+*.safetensors
+*.pt
+*.pth
+*.bin
+
+# Datasets, generated traces and review sheets
+data/
+outputs/
+results/
+jetstream_checks/
+*.jsonl
+*.csv
+*.xlsx
+*.zip
+*.log
+*.pending
+
+# Local configuration and credentials
+.env
+.env.*
+.ssh/
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+*known_hosts*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
