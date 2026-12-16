@@ -41,8 +41,11 @@ def load_inputs(root):
         if row["question"] != problem["question"] or row["gold"] != ex.final_answer(problem["answer"]):
             raise ValueError(f"Question {row['index']} does not match the dataset")
     existing = {row["index"]: row for row in rows if row["step"]}
-    if len(existing) != 145 or any(row["baseline_answer"] != row["gold"] for row in existing.values()):
-        raise ValueError("Expected the 145 already-selected correct trajectories")
+    # A new sample can qualify a different number of questions than the original 145.
+    if list(existing) != paired_plan["selected_questions"] or any(
+        not row["stopped"] or row["baseline_answer"] != row["gold"] for row in existing.values()
+    ):
+        raise ValueError("Selected trajectories do not match the completed paired study")
     continuations = ex.read_jsonl(paired / "continuations.jsonl")
     if len(continuations) != len({pairs.record_key(r) for r in continuations}) or {pairs.record_key(r) for r in continuations} != pairs.trial_keys(existing):
         raise ValueError("Existing matched responses are incomplete")

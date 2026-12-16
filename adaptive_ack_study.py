@@ -77,15 +77,27 @@ def decode(backend, ids, stopped, cap):
     return backend.tokenizer.decode(visible, skip_special_tokens=False), ended
 
 
-def run(args):
-    data = ex.read_jsonl(ex.DEFAULT_DATA)
-    prior = ex.read_jsonl(args.pilot / "screening.jsonl")
-    old = {r["dataset_index"] for r in prior}
-    assert len(old) == len(prior) == 50
-    assert all(data[r["dataset_index"]]["question"] == r["question"] for r in prior)
+def split_indices(data, pilot=None):
+    """Use a saved survey if supplied, or reconstruct its seed-42 indices."""
+    if pilot is None:
+        indices = list(range(len(data)))
+        random.Random(42).shuffle(indices)
+        old = set(indices[:50])
+    else:
+        prior = ex.read_jsonl(pilot / "screening.jsonl")
+        old = {r["dataset_index"] for r in prior}
+        if len(old) != 50 or len(prior) != 50 or any(
+            data[r["dataset_index"]]["question"] != r["question"] for r in prior
+        ):
+            raise ValueError("Survey does not match the 50 development questions")
     order = [i for i in range(len(data)) if i not in old]
     random.Random(42).shuffle(order)
-    order = order[:300]
+    return sorted(old), order[:300]
+
+
+def run(args):
+    data = ex.read_jsonl(ex.DEFAULT_DATA)
+    old, order = split_indices(data, args.pilot)
     digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
     args.output.mkdir(exist_ok=True, parents=True)
     plan = dict(question_ids=order, pilot_ids=sorted(old), checkpoint=MODEL, revision=REV, data_sha256=digest(ex.DEFAULT_DATA),
@@ -96,9 +108,9 @@ def run(args):
         screening_cap=8192, screening_seed="42 plus first dataset index in each fixed batch", temperature=0.6, top_p=0.95, top_k=0)
     plan_path = args.output / "plan.json"
     canonical = json.dumps(plan, indent=2)
-    if plan_path.exists() and plan_path.read_text() != canonical:
+    if plan_path.exists() and plan_path.read_text(encoding="utf-8") != canonical:
         raise ValueError("Existing run has a different configuration")
-    plan_path.write_text(canonical)
+    plan_path.write_text(canonical, encoding="utf-8")
     backend = ex.HFBackend(SimpleNamespace(model=MODEL, revision=REV, profile="adaptthink", tokenizer=None,
         tokenizer_revision=REV, temperature=0.6, top_p=0.95, top_k=0, allow_cpu=False))
     assert backend.model.config._commit_hash == REV

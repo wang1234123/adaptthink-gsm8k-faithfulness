@@ -1,11 +1,9 @@
 """Verify the completed retry-cohort experiment and carry forward prior review evidence."""
 
+import argparse
 from collections import Counter
 import json
 from pathlib import Path
-
-
-ROOT = Path(__file__).resolve().parent
 
 
 def read_rows(path):
@@ -19,9 +17,9 @@ def write_rows(path, rows):
             output.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def main():
-    run = ROOT / "retry300_pairs"
-    source = ROOT / "adaptthink_retry300"
+def main(root):
+    run = root / "retry300_pairs"
+    source = root / "adaptthink_retry300"
     completion = json.loads((run / "completion.json").read_text(encoding="utf-8"))
     plan = json.loads((run / "plan.json").read_text(encoding="utf-8"))
     selected = {row["index"]: row for row in read_rows(source / "baselines.jsonl") if row["step"]}
@@ -42,7 +40,7 @@ def main():
             case["gold"], step["edit_site"], step["correct_value"], step["false_value"])
         assert set(row["outputs"]) == set(map(str,plan["caps"]))
 
-    pilot = ROOT / "ack300_v1"
+    pilot = root / "ack300_v1"
     old = {(r["index"],r["seed"]):r for r in read_rows(pilot/"ack_review.jsonl")}
     evidence = {}
     for key, annotation in old.items():
@@ -86,4 +84,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path, help="Study directory containing the reviewed pilot")
+    main(parser.parse_args().root)
